@@ -21,10 +21,14 @@ namespace Config
 		float       voice = 1.0f;
 		float       promptDistance = 160.0f;  // how far past the wall's own learning radius the prompt shows
 		std::vector<std::string> scripts;     // the word wall trigger scripts to look for (mods add their own)
+		std::string language;                 // the translation file: lang\<language>.json ("" = the game's language)
 	};
 
 	void          Load();
 	const Values& Get();
-	Values&       Edit();       // the wall's Sound menu changes the sound settings while it's open...
+	Values&       Edit();
+	// The translation (Data\Magelight\Hearthwall\lang\<language>.json: English -> translation), read once; {} in English
+	const nlohmann::json& Lang();
+	std::string           T(const std::string& a_english);       // the wall's Sound menu changes the sound settings while it's open...
 	void          SaveSound();  // ...and they're written back to Hearthwall.ini's [Sound] as it closes
 }

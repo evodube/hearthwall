@@ -90,6 +90,7 @@ namespace Config
 		number("sound.menu", g_v.menu, 0.0f, 1.0f);
 		number("sound.voice", g_v.voice, 0.0f, 1.0f);
 		number("general.promptdistance", g_v.promptDistance, 0.0f, 1000.0f);
+		str("general.language", g_v.language);
 		if (g_v.ambience != "whisper" && g_v.ambience != "glow" && g_v.ambience != "off") {
 			g_v.ambience = "whisper";
 		}
@@ -119,6 +120,53 @@ namespace Config
 
 	const Values& Get() { return g_v; }
 	Values&       Edit() { return g_v; }
+
+	const nlohmann::json& Lang()
+	{
+		static nlohmann::json lang;
+		static bool           read = false;
+		if (read) {
+			return lang;
+		}
+		read = true;
+		lang = nlohmann::json::object();
+		std::string want = g_v.language;
+		if (want.empty()) {
+			if (auto* ini = RE::INISettingCollection::GetSingleton()) {
+				if (auto* s = ini->GetSetting("sLanguage:General"); s && s->GetString()) {
+					want = Lower(s->GetString());
+				}
+			}
+		}
+		if (want.empty() || want == "english") {
+			spdlog::info("Text: English");
+			return lang;
+		}
+		const std::filesystem::path path = std::filesystem::path("Data/Magelight/Hearthwall/lang") / (want + ".json");
+		std::ifstream               f(path, std::ios::binary);
+		if (!f) {
+			spdlog::info("Text: no {} translation (lang\\{}.json): English", want, want);
+			return lang;
+		}
+		const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+		auto              j = nlohmann::json::parse(text.size() >= 3 && text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? text.substr(3) : text, nullptr, false);
+		if (j.is_discarded() || !j.is_object()) {
+			spdlog::warn("Text: lang\\{}.json isn't valid JSON: English", want);
+			return lang;
+		}
+		lang = std::move(j);
+		spdlog::info("Text: {} ({} strings)", want, lang.size());
+		return lang;
+	}
+
+	std::string T(const std::string& a_english)
+	{
+		const auto& l = Lang();
+		if (const auto it = l.find(a_english); it != l.end() && it->is_string() && !it->get<std::string>().empty()) {
+			return it->get<std::string>();
+		}
+		return a_english;
+	}
 
 	// [Sound]'s keys rewritten in place (comments and the other sections kept), any missing added to its end
 	void SaveSound()

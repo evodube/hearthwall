@@ -4,6 +4,23 @@
 (() => {
 // ---------- host: a browser (the preview) or the game (Hearthwall.dll through Magelight UI, which has no Web Audio) ----------
 const ML = window.magelight || null, GAME = !!ML;
+/* ---------- translations ----------
+   Every piece of text the player reads goes through T(english, ...values): a translation file
+   (Data\Magelight\Hearthwall\lang\<language>.json, sent by Hearthwall.dll) maps the English to the translation, with
+   {0}, {1} where the values go. The page's fixed text (labels, buttons) is swapped the same way by langApply(). */
+let LANG = {};
+const T = (en, ...v) => (typeof LANG[en] === 'string' && LANG[en] ? LANG[en] : en).replace(/\{(\d)\}/g, (_, i) => v[i] ?? '');
+const LANG_EN = new WeakMap();
+function langApply(){
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()){
+    if (n.parentElement && /^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)) continue;
+    if (!LANG_EN.has(n)){ const t = n.nodeValue.trim(); if (!t) continue; LANG_EN.set(n, n.nodeValue) }
+    const en = LANG_EN.get(n), t = en.trim(); n.nodeValue = en.replace(t, T(t));
+  }
+  for (const el of document.querySelectorAll('[title],[aria-label]')) for (const at of ['title', 'aria-label']){
+    if (!el.hasAttribute(at)) continue; const k = at === 'title' ? 'enTitle' : 'enLabel'; if (!el.dataset[k]) el.dataset[k] = el.getAttribute(at); el.setAttribute(at, T(el.dataset[k])) }
+}
 const hw = o => { if (ML) ML.send('hw', JSON.stringify(o)) };
 if (typeof Path2D === 'undefined'){   // (a page engine without Path2D: record the path, trace it when it's drawn)
   window.Path2D = class { constructor(){ this.o = [] } moveTo(x, y){ this.o.push(0, x, y) } lineTo(x, y){ this.o.push(1, x, y) } closePath(){ this.o.push(2) } };
@@ -264,11 +281,11 @@ function setBase(t){ S.base = t; note(t) }
 function renderHdr(){
   const w = S.wall, known = (S.phase === 'absorb' || S.phase === 'result') && !S.failed;
   // like the vanilla wall, the shout stays unknown until its word is learned
-  $('shout').textContent = known ? w.s : 'Unknown shout';
+  $('shout').textContent = known ? w.s : T('Unknown shout');
   $('loc').textContent = w.loc; $('loc').classList.toggle('long', w.loc.length > 19);
   const order = ['trace', 'read', 'absorb'], cur = S.phase === 'result' ? 3 : S.phase === 'shout' ? 1 : order.indexOf(S.phase);
   document.querySelectorAll('#steps .dd-tab').forEach((el, i) => { el.classList.toggle('on', i === cur); el.classList.toggle('done', i < cur) });
-  $('wordno').textContent = known ? `Word ${w.n} of 3 · ${w.w}, “${w.m}”` : GAME ? 'Its word sleeps in the stone' : `Wall ${wi + 1} of ${WALLS.length} · its word sleeps in the stone`;
+  $('wordno').textContent = known ? T('Word {0} of 3 · {1}, “{2}”', w.n, w.w, w.m) : GAME ? T('Its word sleeps in the stone') : T('Wall {0} of {1} · its word sleeps in the stone', wi + 1, WALLS.length);
 }
 let fresh = new Set();
 function renderCodex(){ fresh.clear() }   // learned runes are remembered, but there is no codex on screen
@@ -279,14 +296,14 @@ function renderMarks(){
     return;
   }
   m.innerHTML = S.runes.map((r, i) => { const sl = S.slots ? S.slots[i] : {lock:true}; const txt = sl.lock ? r.id : sl.tile ? sl.tile.id : '';
-    return `<div class="mk" style="left:${r.ox}px;top:${r.top + r.hp + 14}px"><button class="slot${sl.lock ? ' lock' : ''}${sl.lock && sl.pre ? ' known' : ''}${S.sel === i && !sl.lock ? ' sel' : ''}${sl.fx ? ' ' + sl.fx : ''}" data-s="${i}" ${sl.lock ? 'tabindex="-1"' : ''} aria-label="Rune ${i + 1}">${txt}</button></div>` }).join('');
+    return `<div class="mk" style="left:${r.ox}px;top:${r.top + r.hp + 14}px"><button class="slot${sl.lock ? ' lock' : ''}${sl.lock && sl.pre ? ' known' : ''}${S.sel === i && !sl.lock ? ' sel' : ''}${sl.fx ? ' ' + sl.fx : ''}" data-s="${i}" ${sl.lock ? 'tabindex="-1"' : ''} aria-label="${T('Rune {0}', i + 1)}">${txt}</button></div>` }).join('');
   S.slots && S.slots.forEach(s => s.fx = '');
 }
 function renderRead(){
   $('meaning').textContent = S.wall.m.toUpperCase();
   $('tray').innerHTML = S.tiles.map((t, i) => `<button class="tile${t.used ? ' used' : ''}${t.near ? ' near' : ''}${t.gone ? ' gone' : ''}${t.crumb ? ' crumb' : ''}" data-t="${i}" ${t.gone || t.used ? 'disabled' : ''}>${t.id}</button>`).join('');
   S.tiles.forEach(t => t.crumb = false);
-  $('breaths').innerHTML = 'Breaths ' + [0, 1, 2].map(i => `<i class="${i < 3 - S.breaths ? 'spent' : ''}"></i>`).join('');
+  $('breaths').innerHTML = T('Breaths') + ' ' + [0, 1, 2].map(i => `<i class="${i < 3 - S.breaths ? 'spent' : ''}"></i>`).join('');
   $('speak').disabled = S.slots.some(s => !s.lock && !s.tile);
   navRefresh();
 }
@@ -301,11 +318,11 @@ function startWall(i, msg){
   parts = []; $('read').hidden = true; hideResult(); loadVox();
   ambLevel(1, .5);
   buildBG(); renderHdr(); renderMarks(); renderCodex(); save();
-  if (S.runes.every(r => r.done)){ setBase('You read it at a glance: you already know every rune.'); setTimeout(() => S && S.wall === wall && S.phase === 'trace' && shoutWord(), 1300) }
+  if (S.runes.every(r => r.done)){ setBase(T('You read it at a glance: you already know every rune.')); setTimeout(() => S && S.wall === wall && S.phase === 'trace' && shoutWord(), 1300) }
   else if (msg) note(msg, false, 2600), S.base = introText();
   else setBase(introText());
 }
-const introText = () => S.runes.some(r => r.pre) ? 'Runes you know glow already. Rake the rest: each claw mark from its deep end to its tail, and tap the diamonds.' : 'The word stirs in the stone. Rake each claw mark from its deep end to its tail, and tap the diamonds.';
+const introText = () => S.runes.some(r => r.pre) ? T('Runes you know glow already. Rake the rest: each claw mark from its deep end to its tail, and tap the diamonds.') : T('The word stirs in the stone. Rake each claw mark from its deep end to its tail, and tap the diamonds.');
 
 function nextStroke(){ for (const r of S.runes){ if (r.done) continue; for (const s of r.strokes) if (!s.done) return [r, s] } return [null, null] }
 function project(s, p, lo, hi){
@@ -334,7 +351,7 @@ function down(e){
       else { const q = project(s, p, 0, s.L * .2); if (q.d < tol * .95 && (!best || q.d < best.d)) best = {r, s, d:q.d, q} }
     } }
   if (!best){
-    for (const r of S.runes) for (const s of r.strokes){ if (s.done || s.t !== 'c') continue; const q = project(s, p, s.L * .75, s.L); if (q.d < tolOf(r, s)){ S.flash = {s, t:now}; SFX.wrongEnd(); note('That end is the tail. Claw marks are raked from their deep end.', true, 2200); return } }
+    for (const r of S.runes) for (const s of r.strokes){ if (s.done || s.t !== 'c') continue; const q = project(s, p, s.L * .75, s.L); if (q.d < tolOf(r, s)){ S.flash = {s, t:now}; SFX.wrongEnd(); note(T('That end is the tail. Claw marks are raked from their deep end.'), true, 2200); return } }
     return;
   }
   const {r, s} = best;
@@ -361,10 +378,10 @@ function move(e){
 function up(){
   const a = S && S.act; if (!a) return;
   if (a.s.prog >= a.s.L * .88) finishStroke(a);
-  else { a.s.prog = 0; S.act = null; PAD.target = null; endRake(); note('Rake the whole mark in one pull.', true, 1800) }
+  else { a.s.prog = 0; S.act = null; PAD.target = null; endRake(); note(T('Rake the whole mark in one pull.'), true, 1800) }
 }
 function endRake(){ cv.classList.remove('rake'); traceStop() }
-function slip(a){ PAD.target = null; a.s.prog = 0; a.s.slips++; S.act = null; S.shake = now; endRake(); SFX.slip(); spark(a.last[0], a.last[1], 10, .7, 'dust'); note('The claw slipped. Rake that mark again from its deep end.', true, 2200) }
+function slip(a){ PAD.target = null; a.s.prog = 0; a.s.slips++; S.act = null; S.shake = now; endRake(); SFX.slip(); spark(a.last[0], a.last[1], 10, .7, 'dust'); note(T('The claw slipped. Rake that mark again from its deep end.'), true, 2200) }
 function finishStroke(a){
   const s = a.s; s.prog = s.L; s.done = true; S.act = null; endRake();
   const md = a.adv ? a.dev / a.adv : 0;
@@ -379,7 +396,7 @@ function strokeDone(r){
   if (learn(r.id, 1)) fresh.add(r.id);
   for (const s of r.strokes){ const q = s.t === 'd' ? s.c : s.pts[s.pts.length >> 1]; spark(q[0], q[1], 10, 1.4) }
   renderMarks(); renderCodex(); save();
-  note(r.clean ? `Clean strokes. The rune whispers to you (${Math.round(r.acc * 100)}%).` : `Rune traced (${Math.round(r.acc * 100)}%). Cleaner strokes make the stone whisper.`, false, 2400);
+  note(r.clean ? T('Clean strokes. The rune whispers to you ({0}%).', Math.round(r.acc * 100)) : T('Rune traced ({0}%). Cleaner strokes make the stone whisper.', Math.round(r.acc * 100)), false, 2400);
   if (S.runes.every(x => x.done)){ SFX.rune(); setTimeout(() => { if (!S || S.phase !== 'trace') return; S.runes.every(x => x.named) ? shoutWord() : startRead() }, 1000) }
 }
 
@@ -393,11 +410,11 @@ function startRead(){
   renderHdr(); renderMarks(); renderRead(); $('read').hidden = false;
   if (PAD.on) setTimeout(() => S && S.phase === 'read' && navSet(document.querySelector('#tray .tile:not([disabled])') || navList()[0]), 60);
   const clean = need.filter(r => r.clean).length;
-  setBase(`Name the ${need.length === 1 ? 'rune' : need.length + ' runes'} you don't know yet. Pick sounds below, then speak. Its meaning is your clue.`);
+  setBase(need.length === 1 ? T("Name the rune you don't know yet. Pick sounds below, then speak. Its meaning is your clue.") : T("Name the {0} runes you don't know yet. Pick sounds below, then speak. Its meaning is your clue.", need.length));
   if (clean){
     const decoys = shuffle(S.tiles.filter(t => t.decoy)).slice(0, clean);
     decoys.forEach((t, i) => setTimeout(() => { if (S.phase !== 'read') return; t.gone = true; t.crumb = true; if (!i) SFX.crumble(0); renderRead() }, 700 + i * 420));
-    setTimeout(() => S.phase === 'read' && note(`Your clean strokes made the stone whisper: ${clean === 1 ? 'one wrong sound crumbles' : clean + ' wrong sounds crumble'}.`, false, 3200), 700);
+    setTimeout(() => S.phase === 'read' && note(clean === 1 ? T('Your clean strokes made the stone whisper: one wrong sound crumbles.') : T('Your clean strokes made the stone whisper: {0} wrong sounds crumble.', clean), false, 3200), 700);
   }
 }
 function pickTile(i){
@@ -421,11 +438,11 @@ function speak(){
     if (inWord){ t.near = true; sl.fx = 'near' } else { t.gone = true; sl.fx = 'miss' }
     t.used = false; sl.tile = null; });
   renderCodex(); save();
-  if (ok){ renderMarks(); renderRead(); $('speak').disabled = true; note('The word answers your voice.'); shoutWord(); return }
+  if (ok){ renderMarks(); renderRead(); $('speak').disabled = true; note(T('The word answers your voice.')); shoutWord(); return }
   S.breaths--; renderMarks(); renderRead();
   if (S.breaths <= 0){ setTimeout(fail, 900); return }
   SFX.breathFail();
-  note(S.breaths === 1 ? 'One breath left. Amber sounds belong to another rune of this word.' : 'Not quite. Green runes are right; amber sounds belong to another rune; struck-out sounds are not in the word.', true, 0);
+  note(S.breaths === 1 ? T('One breath left. Amber sounds belong to another rune of this word.') : T('Not quite. Green runes are right; amber sounds belong to another rune; struck-out sounds are not in the word.'), true, 0);
 }
 
 /* ---------- the shout: a beat after Speak, the Dragonborn says the word, then it flows in ---------- */
@@ -462,20 +479,21 @@ function grade(){
 function showResult(ok){
   S.phase = 'result'; renderHdr(); $('marks').innerHTML = '';
   const w = S.wall, gd = grade();
-  $('rTitle').textContent = ok ? 'Word learned' : 'The word slips away';
+  $('rTitle').textContent = ok ? T('Word learned') : T('The word slips away');
   $('rGlyphs').innerHTML = S.runes.map(r => glyphSVG(r.id)).join('');
   $('rWord').textContent = ok ? w.w : S.runes.map((r, i) => S.slots && S.slots[i] && S.slots[i].lock ? r.id : '?').join(' ');
   $('rMean').textContent = w.m.toUpperCase();
-  const breath = S.speaks === 0 ? 'Not needed' : ok ? ['First breath', 'Second breath', 'Last breath'][S.speaks - 1] : 'Out of breath';
-  const nr = S.learned.length ? `<span class="runes">${S.learned.map(id => `<em>${glyphSVG(id)}${id}</em>`).join('')}</span>` : '<b>None</b>';
-  $('rRows').innerHTML = `<div><span>Tracing</span><b>${gd.tr === null ? 'Read at a glance' : Math.round(gd.tr * 100) + '%'}</b></div><div><span>Reading</span><b>${breath}</b></div><div><span>New runes</span>${nr}</div>`;
+  const breath = S.speaks === 0 ? T('Not needed') : ok ? [T('First breath'), T('Second breath'), T('Last breath')][S.speaks - 1] : T('Out of breath');
+  const nr = S.learned.length ? `<span class="runes">${S.learned.map(id => `<em>${glyphSVG(id)}${id}</em>`).join('')}</span>` : `<b>${T('None')}</b>`;
+  $('rRows').innerHTML = `<div><span>${T('Tracing')}</span><b>${gd.tr === null ? T('Read at a glance') : Math.round(gd.tr * 100) + '%'}</b></div><div><span>${T('Reading')}</span><b>${breath}</b></div><div><span>${T('New runes')}</span>${nr}</div>`;
   const gc = ok ? gd.g : 'fail';
   $('rGrade').className = 'dd-chip ' + gc;
-  $('rGrade').textContent = {fluent:'Fluent', perfect:'Perfect reading', clean:'Clean reading', rough:'Rough reading', fail:'Lost'}[gc];
-  $('rBonus').textContent = !ok ? 'Runes you named correctly stay with you. Study the wall again when you are ready.'
-    : gc === 'perfect' || gc === 'fluent' ? `Bonus: ${w.s} recovers 5% faster.` : 'A perfect reading would make this shout recover 5% faster.';
+  $('rGrade').textContent = {fluent:T('Fluent'), perfect:T('Perfect reading'), clean:T('Clean reading'), rough:T('Rough reading'), fail:T('Lost')}[gc];
+  // (the shout's faster recovery is the preview's idea: the game has no such bonus, so the game page doesn't promise it)
+  $('rBonus').textContent = !ok ? T('Runes you named correctly stay with you. Study the wall again when you are ready.')
+    : GAME ? '' : gc === 'perfect' || gc === 'fluent' ? T('Bonus: {0} recovers 5% faster.', w.s) : T('A perfect reading would make this shout recover 5% faster.');
   $('again').classList.toggle('main', !ok); $('next').classList.toggle('main', ok);
-  if (GAME){ $('again').hidden = ok; $('next').textContent = ok ? 'Continue' : 'Step away' }
+  if (GAME){ $('again').hidden = ok; $('next').textContent = ok ? T('Continue') : T('Step away') }
   if (PAD.on) setTimeout(() => navSet($('next')), 50);
   const res = $('result'); res.hidden = false; requestAnimationFrame(() => res.classList.add('show'));
   renderCodex();
@@ -712,7 +730,7 @@ function start(d){
     // Hearthwall.dll calls hwStart({wall:{loc, w, m, s, n, voice}, codex, opts}) as the wall opens, hwStop() as it closes
     document.body.classList.add('game');
     buildPickers(); corners(); bind(); fit(); requestAnimationFrame(loop);
-    window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; codex = (d.codex || []).filter(c => RUNES[c[0]]); const o = d.opts || {};
+    window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; if (d.lang && typeof d.lang === 'object'){ LANG = d.lang; langApply() } codex = (d.codex || []).filter(c => RUNES[c[0]]); const o = d.opts || {};
       Object.assign(opts, o, {vol:Object.assign({}, opts.vol, o.vol || {})}); setOpt('sound', !!opts.sound, true); paintVol(); sndPanel(false); AU.lvl = 1; setAmbience(); startWall(d.wall) };
     window.hwStop = () => { traceStop(); sndPanel(false); navSet(null); PAD.hold = false; PAD.target = null; S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
     hw({a:'ready'}); return;

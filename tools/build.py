@@ -34,3 +34,7 @@ gjs = js.replace(voxmap, '{"words":[],"t":{}}')
 write('assets/magelight/Hearthwall/views/wall/index.html', g)
 write('assets/magelight/Hearthwall/views/wall/wall.js', '/* Hearthwall - the word wall page. GPL-3.0 (LICENSE.txt). Built from preview/wordwall.html by tools/build.py. */\n' + gjs)
 print('built preview and game page', len(js), len(gjs))
+
+# the translation file translators start from (lang/english.json)
+import subprocess as _sp, sys as _sys
+_sp.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strings.py')], check=True)

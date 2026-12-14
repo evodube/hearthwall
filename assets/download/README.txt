@@ -16,6 +16,11 @@ Install with a mod manager. The Sound button at the wall's top right sets its vo
 kept in Data\SKSE\Plugins\Hearthwall.ini with the other settings. Log: Documents\My Games\Skyrim Special
 Edition\SKSE\Hearthwall.log.
 
+Translations: copy Data\Magelight\Hearthwall\lang\english.json to your language's name (german.json, french.json,
+spanish.json, russian.json...: the game's language) and translate each value, keeping {0}, {1} where they are.
+Hearthwall uses the game's language on its own; Language in Hearthwall.ini picks another. Names of shouts, words and
+places come from the game, already in your language. Translators are welcome to share their file as their own upload.
+
 The sounds and the shout voices are the game's own: Hearthwall reads them from your game's archives (Skyrim - Sounds.bsa
 and Skyrim - Voices_en0.bsa), in your character's voice. None of them are in this download.
 

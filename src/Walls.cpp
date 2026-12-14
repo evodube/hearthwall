@@ -417,6 +417,7 @@ namespace Walls
 				{ "voice", !g_voice.empty() } };
 			json codex = json::parse(Codex::Get(), nullptr, false);
 			start["codex"] = codex.is_array() ? codex : json::array();
+			start["lang"] = Config::Lang();
 			start["opts"] = { { "guides", cfg.guides }, { "fill", cfg.knownRunes }, { "amb", cfg.ambience }, { "trace", cfg.tracing },
 				{ "sound", cfg.soundOn }, { "shout", cfg.shoutWord ? "on" : "off" },
 				{ "vol", { { "master", cfg.master }, { "amb", cfg.ambienceVolume }, { "fx", cfg.effects }, { "ui", cfg.menu }, { "voice", cfg.voice } } } };
@@ -559,7 +560,7 @@ namespace Walls
 			}
 			g_promptFor = show;
 			if (show) {
-				json p = { { "key", ActivateKey() }, { "text", "Read the wall" }, { "pad", g_device == RE::INPUT_DEVICE::kGamepad } };
+				json p = { { "key", ActivateKey() }, { "text", Config::T("Read the wall") }, { "pad", g_device == RE::INPUT_DEVICE::kGamepad } };
 				WebUi::Prompt(true, p.dump());
 				g_promptOn = true;
 			} else if (g_promptOn) {
