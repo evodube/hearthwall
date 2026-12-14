@@ -1,0 +1,10 @@
+
+  CommonLibSSE.vcxproj -> D:\a\hearthwall\hearthwall\build\extern\CommonLibSSE-NG\Release\CommonLibSSE.lib
+  __HearthwallPlugin.cpp
+  Audio.cpp
+  Config.cpp
+  Walls.cpp
+  main.cpp
+  Generating Code...
+     Creating library D:/a/hearthwall/hearthwall/build/Release/Hearthwall.lib and object D:/a/hearthwall/hearthwall/build/Release/Hearthwall.exp
+  Hearthwall.vcxproj -> D:\a\hearthwall\hearthwall\build\Release\Hearthwall.dll
