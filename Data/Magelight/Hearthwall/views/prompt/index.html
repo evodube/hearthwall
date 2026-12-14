@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Hearthwall - the "read the wall" prompt: a click-through HUD view, shown below the crosshair while a wall's word is in reach. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hearthwall prompt</title>
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:400;src:url("../../fonts/BarlowCondensed-Regular.ttf")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url("../../fonts/BarlowCondensed-Medium.ttf")}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{font-family:"Barlow Condensed","Futura Condensed","Arial Narrow",sans-serif;color:#e7c8a6;-webkit-user-select:none;user-select:none}
+#p{position:absolute;left:50%;top:58.5%;display:flex;align-items:center;gap:1.05vh;padding:.9vh 4vh 1vh;
+  transform:translate(-50%,.6vh);opacity:0;transition:opacity .28s ease,transform .28s ease;white-space:nowrap;
+  background:radial-gradient(ellipse at 50% 50%,rgba(8,7,7,.58) 0%,rgba(8,7,7,.32) 42%,rgba(8,7,7,.08) 62%,rgba(8,7,7,0) 72%)}
+#p.on{opacity:1;transform:translate(-50%,0)}
+#k{display:inline-flex;align-items:center;justify-content:center;min-width:2.5vh;height:2.5vh;padding:0 .7vh;box-sizing:border-box;
+  border:1px solid #8a6446;border-radius:.5vh;background:rgba(5,5,5,.55);font-weight:500;font-size:1.6vh;letter-spacing:.04em;
+  text-transform:uppercase;color:#fbe3c6;text-shadow:0 1px 3px #000}
+#k.pad{border-radius:50%;min-width:2.6vh;height:2.6vh;padding:0;border-color:#c4946a}
+#t{font-weight:400;font-size:2.05vh;letter-spacing:.14em;text-transform:uppercase;color:#e7c8a6;text-shadow:0 0 .5vh #000,0 .15vh .3vh #000}
+#t::after{content:"";display:block;height:1px;margin-top:.35vh;background:linear-gradient(90deg,rgba(138,100,70,0),rgba(138,100,70,.85) 30%,rgba(138,100,70,.85) 70%,rgba(138,100,70,0))}
+</style>
+</head>
+<body>
+<div id="p" aria-live="polite"><span id="k">E</span><span id="t">Read the wall</span></div>
+<script>
+// Hearthwall.dll: hpShow({key, text, pad}) while the wall's word is in reach and you can see it, hpHide() otherwise
+const p = document.getElementById('p'), k = document.getElementById('k'), t = document.getElementById('t');
+window.hpShow = j => {
+  let d = {};
+  try { d = typeof j === 'string' ? JSON.parse(j) : (j || {}) } catch (e) {}
+  k.textContent = d.key || 'E';
+  k.classList.toggle('pad', !!d.pad);
+  t.textContent = d.text || 'Read the wall';
+  p.classList.add('on');
+};
+window.hpHide = () => p.classList.remove('on');
+</script>
+</body>
+</html>

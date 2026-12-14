@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearthwall</title>
+<!-- Hearthwall - the word wall, drawn by Magelight UI. GPL-3.0 (LICENSE.txt). Built from preview/wordwall.html by tools/build.py: edit that, not this. -->
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:300;src:url("../../fonts/BarlowCondensed-Light.ttf")}
+@font-face{font-family:"Barlow Condensed";font-weight:400;src:url("../../fonts/BarlowCondensed-Regular.ttf")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url("../../fonts/BarlowCondensed-Medium.ttf")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url("../../fonts/BarlowCondensed-SemiBold.ttf")}
+</style>
+<style>
+:root{color-scheme:dark;--dd-text:#e7c8a6;--dd-text-hi:#fbe3c6;--dd-bright:#fff0dc;--dd-muted:#b8987a;--dd-faint:#7d6756;--dd-bronze:#8a6446;--dd-bronze-hi:#c4946a;--dd-bronze-lo:#6e5038;--dd-frame:#3b2b1f;--dd-well:#4a3626;--dd-line:rgba(160,118,84,.28);--dd-red:#8c1a12;--dd-red-hi:#b8281c;--dd-red-edge:#a0402c;--dd-good:#4cbb4c;--dd-warn:#d9a54e;--dd-bad:#c8493a;--dd-font:"Barlow Condensed","Futura Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#080707;color:var(--dd-text);font:300 18px/1.35 var(--dd-font);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
+body:not(.game) .gonly,body.game .ponly{display:none!important}
+#keys .pd,body.pad #keys .kb{display:none}body.pad #keys .pd{display:inline}
+.padfocus{outline:2px solid var(--dd-bronze-hi)!important;outline-offset:3px;box-shadow:0 0 14px rgba(196,148,106,.55)!important}
+body.game #bar{position:fixed;z-index:21;top:calc(26px * var(--k,1));right:calc(30px * var(--k,1));padding:0;gap:0;background:none;border:0;box-shadow:none;transform:scale(var(--k,1));transform-origin:100% 0}
+body.game #bar>:not(#sndBtn){display:none}
+body.game #sndBtn{box-shadow:0 4px 14px rgba(0,0,0,.6)}
+body.game #snd{top:calc(74px * var(--k,1));right:calc(30px * var(--k,1));max-height:calc(100vh / var(--k,1) - 100px);transform:scale(var(--k,1));transform-origin:100% 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(16px,2vw);background:linear-gradient(180deg,#141110,#0b0909);border-bottom:1px solid var(--dd-frame);box-shadow:inset 0 -1px 0 rgba(160,118,84,.15)}
+#bar .brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+#bar .brand b{font:400 22px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text-hi)}
+#bar .brand span{font:300 15px var(--dd-font);color:var(--dd-muted)}
+.dd-seg{display:inline-flex;flex-wrap:wrap;padding:2px;border:1px solid var(--dd-well);background:#050505;border-radius:2px}
+.dd-seg button{border:0;background:none;min-height:36px;padding:4px 11px;font:400 15px var(--dd-font);letter-spacing:.06em;text-transform:uppercase;color:var(--dd-muted)}
+.dd-seg button:hover{color:var(--dd-text-hi)}
+.dd-seg button.on{background:linear-gradient(180deg,#7a1810,#4e0e09);color:var(--dd-text-hi);box-shadow:inset 0 0 0 1px var(--dd-red-edge)}
+.opt{display:inline-flex;align-items:center;gap:8px;font:400 14px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text);cursor:pointer;user-select:none}
+.dd-check{width:24px;height:24px;border-radius:2px;background:#050505;box-shadow:inset 0 0 0 2px #7a5a40;border:0;position:relative;flex:none;padding:0}
+.dd-check::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:13px;border:solid var(--dd-text);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s}
+.dd-check.on::after{transform:rotate(45deg) scale(1)}
+.dd-btn{min-height:38px;padding:0 18px;border-radius:3px;border:1px solid #5a4230;background:linear-gradient(180deg,#171313,#0b0909);font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text)}
+.dd-btn:hover{border-color:var(--dd-bronze-hi);color:var(--dd-bright);box-shadow:0 0 10px rgba(160,118,84,.25)}
+.dd-btn.main{background:linear-gradient(180deg,#8a1c12,#560f0a);border-color:#b0563c;color:var(--dd-text-hi)}
+.dd-btn.main:hover{background:linear-gradient(180deg,#a3241a,#6a130c);box-shadow:0 0 16px rgba(163,36,26,.45)}
+.dd-btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+</style>
+<header id="bar">
+  <div class="brand"><b>Word wall</b><span>Trace and read · browser preview</span></div>
+  <label class="opt"><button class="dd-check on" id="oGuides" aria-label="Stroke guides"></button>Stroke guides</label>
+  <label class="opt"><button class="dd-check on" id="oFill" aria-label="Known runes filled in"></button>Known runes filled in</label>
+  <button class="dd-btn" id="sndBtn" aria-expanded="false" aria-controls="snd">Sound</button>
+  <button class="dd-btn" id="reset">Reset progress</button>
+</header>
+
+<style>
+#snd{position:fixed;z-index:20;right:max(16px,2vw);top:66px;width:420px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;padding:22px 24px 18px}
+#snd .dd-seg button{min-height:32px;padding:3px 9px;font-size:14px}
+#snd .opt{margin:16px 0 6px}
+.sl{display:grid;grid-template-columns:118px minmax(0,1fr) 44px;align-items:center;gap:12px;margin:10px 0}
+.sl span,.sndlbl{font:400 15px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-text)}
+.sl b{font:400 16px var(--dd-font);color:var(--dd-text-hi);text-align:right}
+.sndlbl{display:block;margin:16px 0 8px;color:var(--dd-muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:none;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:1px;background:linear-gradient(90deg,#7a1810 0,#b8281c var(--v,50%),#050505 var(--v,50%));box-shadow:inset 0 0 0 1px #5a4230}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-4.5px;transform:rotate(45deg);background:#0b0909;border:2px solid var(--dd-bronze-hi)}
+input[type=range]::-moz-range-track{height:6px;background:#050505;box-shadow:inset 0 0 0 1px #5a4230}
+input[type=range]::-moz-range-progress{height:6px;background:linear-gradient(90deg,#7a1810,#b8281c)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;transform:rotate(45deg);background:#0b0909;border:2px solid var(--dd-bronze-hi);border-radius:0}
+input[type=range]:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
+#snd .dd-hint{margin-top:12px;font-size:15px}
+#snd .dd-seg.race{margin-top:6px}
+#snd .dd-seg.dim{opacity:.4}
+</style>
+<section id="snd" class="dd-page" hidden aria-label="Sound settings">
+  <div class="dd-head">Sound</div>
+  <label class="opt"><button class="dd-check on" id="oSound" aria-label="Sound on"></button>Sound on</label>
+  <div class="sl"><span>Master</span><input type="range" id="vMaster" data-k="master" min="0" max="100" step="1"><b data-for="master"></b></div>
+  <div class="sl"><span>Wall ambience</span><input type="range" id="vAmb" data-k="amb" min="0" max="100" step="1"><b data-for="amb"></b></div>
+  <div class="sl"><span>Effects</span><input type="range" id="vFx" data-k="fx" min="0" max="100" step="1"><b data-for="fx"></b></div>
+  <div class="sl"><span>Menu</span><input type="range" id="vUi" data-k="ui" min="0" max="100" step="1"><b data-for="ui"></b></div>
+  <div class="sl gonly"><span>Voice</span><input type="range" id="vVoice" data-k="voice" min="0" max="100" step="1"><b data-for="voice"></b></div>
+  <span class="sndlbl">Ambience loop</span>
+  <div class="dd-seg" data-o="amb"><button data-a="whisper">Whisper</button><button data-a="glow">Glow hum</button><button data-a="off">Off</button></div>
+  <span class="sndlbl">Tracing sound</span>
+  <div class="dd-seg" data-o="trace"><button data-a="glow">Wall glow</button><button data-a="candle">Candlelight</button><button data-a="off">Off</button></div>
+  <span class="sndlbl">Shout the learned word</span>
+  <div class="dd-seg gonly" data-o="shout"><button data-a="on">In your voice</button><button data-a="off">Off</button></div>
+  <div class="dd-seg ponly" data-o="voice"><button data-a="male">Male</button><button data-a="female">Female</button><button data-a="off">Off</button></div>
+  <div class="dd-seg race ponly" data-o="race"></div>
+  <span class="sndlbl ponly">Word traced (plays once)</span>
+  <div class="dd-seg ponly" data-o="rune"></div>
+  <p class="dd-hint gonly">Changes are heard at once and kept for every wall. A moment after you speak the word, your character shouts it in their own voice, then it flows into you.</p>
+  <p class="dd-hint ponly">The tracing hum follows your stroke and rises as the line fills. Finished marks and runes are silent. A moment after you speak the word, the Dragonborn shouts it, then it flows into you. Human is the Nord, Imperial, Breton and Redguard voice; Elf is the Altmer, Bosmer and Dunmer voice. Picking an option plays it once.</p>
+</section>
+
+<style>
+#view{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#141210,#050404 80%)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;overflow:hidden}
+#cv{position:absolute;inset:0;width:1920px;height:1080px;touch-action:none;cursor:crosshair}
+#cv.rake{cursor:none}
+.dd-page{background:radial-gradient(ellipse at 55% 35%,#1a1817 0%,#0f0e0e 55%,#080808 100%);border:1px solid var(--dd-frame);border-radius:2px;color:var(--dd-text);box-shadow:0 0 0 1px #000,inset 0 0 0 3px #000,inset 0 0 0 4px rgba(160,118,84,.32),0 30px 80px rgba(0,0,0,.8);position:absolute}
+.dd-page::before{content:"";position:absolute;inset:3px;border:1px solid rgba(160,118,84,.2);pointer-events:none}
+.cn{position:absolute;width:18px;height:18px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M1.5 17V1.5H17' fill='none' stroke='%239a7250' stroke-width='1.5'/%3E%3Ccircle cx='2.2' cy='2.2' r='2' fill='%23a3241a'/%3E%3C/svg%3E")}
+.cn.tl{left:6px;top:6px}.cn.tr{right:6px;top:6px;transform:scaleX(-1)}.cn.bl{left:6px;bottom:6px;transform:scaleY(-1)}.cn.br{right:6px;bottom:6px;transform:scale(-1)}
+.dd-title{font:400 40px/1 var(--dd-font);letter-spacing:.04em;text-transform:uppercase;color:var(--dd-text-hi);text-shadow:0 2px 8px #000}
+.dd-sub,.dd-hint{font:300 17px/1.35 var(--dd-font);color:var(--dd-muted);margin:0}
+.dd-head{display:flex;align-items:center;gap:10px;font:400 18px var(--dd-font);letter-spacing:.14em;text-transform:uppercase;color:var(--dd-text-hi)}
+.dd-head::after{content:"";flex:1;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14' viewBox='0 0 26 14'%3E%3Cg fill='none' stroke='%238a6446' stroke-width='1.4'%3E%3Cpath d='M2 2 L9 7 L2 12 M8 2 L15 7 L8 12'/%3E%3Cpath d='M2 2 Q6 7 2 12' opacity='.7'/%3E%3Ccircle cx='15.5' cy='7' r='1.6'/%3E%3C/g%3E%3C/svg%3E") 0 0/26px 14px no-repeat,linear-gradient(#8a6446,#8a6446) 24px 5px/calc(100% - 24px) 1px no-repeat,linear-gradient(#8a6446,#8a6446) 24px 8px/calc(100% - 24px) 1px no-repeat}
+.dd-head em{font-style:normal;font-weight:300;letter-spacing:.06em;color:var(--dd-muted);order:2}
+.dd-chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:2px;background:rgba(0,0,0,.5);font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;box-shadow:inset 0 0 0 1px var(--dd-well)}
+.dd-key{display:inline-block;padding:1px 8px;border:1px solid var(--dd-bronze);border-radius:5px;font:400 15px var(--dd-font);font-style:normal;text-transform:uppercase;color:var(--dd-text);margin-right:6px}
+</style>
+<main id="view"><div id="stage">
+<canvas id="cv"></canvas>
+
+<style>
+#hdr{left:40px;top:36px;width:500px;padding:24px 28px 16px}
+#hdr .dd-title.long{font-size:33px}
+#hdr .shout{font:400 22px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-text);margin-top:12px}
+#steps{display:flex;gap:4px;margin-top:14px;border-top:1px solid var(--dd-line);padding-top:10px;margin-left:-14px}
+.dd-tab{font:400 18px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-faint);padding:6px 14px 6px 28px;position:relative}
+.dd-tab.on{color:var(--dd-bright);text-shadow:0 0 10px rgba(255,220,180,.25)}
+.dd-tab.on::before{content:"";position:absolute;left:8px;top:50%;width:9px;height:9px;margin-top:-5px;transform:rotate(45deg);background:var(--dd-red-hi);box-shadow:-4px 4px 0 -1px #5e120c}
+.dd-tab.done{color:var(--dd-muted)}
+</style>
+<section id="hdr" class="dd-page">
+  <div class="dd-title" id="loc">Word wall</div>
+  <div class="shout" id="shout"></div>
+  <p class="dd-sub" id="wordno"></p>
+  <nav id="steps"><span class="dd-tab" data-p="trace">Trace</span><span class="dd-tab" data-p="read">Read</span><span class="dd-tab" data-p="absorb">Absorb</span></nav>
+</section>
+
+
+<style>
+#marks{position:absolute;inset:0;pointer-events:none}
+.mk{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+.mk .pct{font:400 18px var(--dd-font);letter-spacing:.08em;color:var(--dd-muted);text-shadow:0 2px 6px #000}
+.mk .pct.clean{color:var(--dd-good)}
+.slot{pointer-events:auto;width:96px;height:58px;display:grid;place-items:center;background:rgba(5,5,5,.88);border:1px solid var(--dd-well);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(160,118,84,.14),0 6px 18px rgba(0,0,0,.6);font:400 26px var(--dd-font);letter-spacing:.06em;color:var(--dd-text-hi);transition:border-color .2s,box-shadow .2s}
+.slot:empty::before{content:"";width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--dd-faint)}
+.slot.sel{border-color:var(--dd-bronze-hi);box-shadow:0 0 12px rgba(196,148,106,.35)}
+.slot.lock{border-color:#3f7a3f;color:#bfe9bf;box-shadow:inset 0 0 0 1px rgba(76,187,76,.35),0 0 14px rgba(76,187,76,.18);cursor:default}
+.slot.known{border-color:#3d5a3d;color:#9fc79f}
+.slot.near{animation:fnear .9s}.slot.miss{animation:fmiss .9s}
+@keyframes fnear{0%,60%{border-color:var(--dd-warn);box-shadow:0 0 16px rgba(217,165,78,.5)}}
+@keyframes fmiss{0%,60%{border-color:var(--dd-bad);box-shadow:0 0 16px rgba(200,73,58,.5);transform:translateX(-3px)}20%{transform:translateX(3px)}40%{transform:translateX(-2px)}}
+</style>
+<div id="marks"></div>
+
+<style>
+#read{left:960px;top:650px;transform:translateX(-50%);padding:18px 26px 18px;width:860px}
+#read .top{display:flex;align-items:center;gap:14px}
+#read .top .dd-head{flex:1}
+#read .mean{font:400 15px var(--dd-font);letter-spacing:.1em;color:var(--dd-muted)}
+#read .mean b{font-weight:500;color:var(--dd-text-hi);margin-left:6px}
+#tray{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:16px 0 14px}
+.tile{width:74px;height:52px;border-radius:2px;border:1px solid #5a4230;background:linear-gradient(180deg,#1a1514,#0b0909);font:400 24px var(--dd-font);letter-spacing:.06em;color:var(--dd-text);position:relative;transition:opacity .3s,transform .3s}
+.tile:hover:not(:disabled){border-color:var(--dd-bronze-hi);color:var(--dd-bright)}
+.tile.used{opacity:.18}
+.tile.near::after{content:"";position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--dd-warn);box-shadow:0 0 6px var(--dd-warn)}
+.tile.gone{opacity:.22;color:var(--dd-faint);border-color:#2a201a;text-decoration:line-through;text-decoration-color:var(--dd-bad);cursor:default}
+.tile.crumb{animation:crumb .7s forwards}
+@keyframes crumb{30%{transform:translateY(-4px) rotate(-4deg);border-color:var(--dd-bronze-hi);box-shadow:0 0 14px rgba(196,148,106,.5)}100%{transform:translateY(6px) rotate(3deg);opacity:.22}}
+#read .act{display:flex;align-items:center;gap:12px;border-top:1px solid var(--dd-line);padding-top:12px}
+#breaths{display:flex;align-items:center;gap:8px;margin-right:auto;font:400 15px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-muted)}
+#breaths i{width:12px;height:12px;transform:rotate(45deg);background:var(--dd-red-hi);box-shadow:0 0 8px rgba(184,40,28,.5)}
+#breaths i.spent{background:#2a1512;box-shadow:inset 0 0 0 1px #5e120c}
+.legend{display:flex;gap:16px;font:300 15px var(--dd-font);color:var(--dd-muted);margin-right:8px}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;vertical-align:1px}
+.legend .g::before{background:var(--dd-good)}.legend .a::before{background:var(--dd-warn)}.legend .r::before{background:var(--dd-bad)}
+</style>
+<section id="read" class="dd-page" hidden>
+  <div class="top"><div class="dd-head">Read the word</div><div class="mean">MEANING<b id="meaning"></b></div></div>
+  <div id="tray"></div>
+  <div class="act">
+    <div id="breaths">Breaths</div>
+    <div class="legend"><span class="g">Right</span><span class="a">In the word, other rune</span><span class="r">Not in the word</span></div>
+    <button class="dd-btn" id="clear">Clear</button>
+    <button class="dd-btn main" id="speak">Speak</button>
+  </div>
+</section>
+
+<style>
+#note{position:absolute;left:960px;top:900px;transform:translateX(-50%);max-width:900px;padding:12px 26px;text-align:center;font:300 20px var(--dd-font);color:var(--dd-text);background:radial-gradient(ellipse at 50% 30%,#1a1817,#0b0a0a 85%);border:1px solid var(--dd-bronze-lo);border-radius:2px;box-shadow:inset 0 0 0 2px #000,inset 0 0 0 3px rgba(160,118,84,.25),0 12px 34px rgba(0,0,0,.7);transition:opacity .3s}
+#note.warn{color:#e8907c;border-color:#6a2a20}
+#note:empty{opacity:0}
+#keys{position:absolute;right:40px;bottom:30px;display:flex;gap:22px;font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-muted)}
+</style>
+<div id="note"></div>
+<div id="keys"><span class="kb"><i class="dd-key">LMB</i>Trace</span><span class="kb"><i class="dd-key">Esc</i>Step away</span><span class="pd"><i class="dd-key">LS</i>Move</span><span class="pd"><i class="dd-key">RT</i>Rake</span><span class="pd"><i class="dd-key">X</i>Clear</span><span class="pd"><i class="dd-key">Y</i>Speak</span><span class="pd"><i class="dd-key">B</i>Step away</span></div>
+
+<style>
+#result{left:960px;top:520px;transform:translate(-50%,-50%) scale(.96);width:640px;padding:34px 40px 30px;opacity:0;transition:opacity .4s,transform .4s;text-align:center}
+#result.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#result .rword{display:flex;flex-direction:column;align-items:center;gap:6px;margin:18px 0 22px}
+#rGlyphs{display:flex;gap:10px}
+#rGlyphs svg{width:56px;height:62px;fill:#d6ecff;filter:drop-shadow(0 0 6px rgba(120,190,255,.7))}
+#rWord{font:500 46px/1 var(--dd-font);letter-spacing:.14em;color:var(--dd-bright)}
+#rMean{font:400 18px var(--dd-font);letter-spacing:.14em;color:var(--dd-muted);font-style:normal}
+#rRows{display:grid;gap:2px;margin:14px 0 18px;text-align:left}
+#rRows div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--dd-line)}
+#rRows span{font:400 16px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-muted)}
+#rRows b{font:400 19px var(--dd-font);letter-spacing:.04em;color:var(--dd-text-hi)}
+#rRows .runes{display:flex;gap:8px}
+#rRows .runes em{display:flex;align-items:center;gap:3px;font:400 16px var(--dd-font);font-style:normal;color:var(--dd-text-hi)}
+#rRows .runes svg{width:22px;height:24px;fill:var(--dd-text)}
+#rGrade.perfect,#rGrade.fluent{color:var(--dd-good);box-shadow:inset 0 0 0 1px #3f7a3f}
+#rGrade.clean{color:var(--dd-text-hi)}#rGrade.rough{color:var(--dd-warn)}#rGrade.fail{color:#e8907c;box-shadow:inset 0 0 0 1px #6a2a20}
+#rBonus{margin:10px 0 0;min-height:23px}
+#result .btns{display:flex;justify-content:center;gap:14px;margin-top:22px}
+</style>
+<section id="result" class="dd-page" hidden>
+  <div class="dd-title" id="rTitle"></div>
+  <div class="rword"><div id="rGlyphs"></div><b id="rWord"></b><em id="rMean"></em></div>
+  <div class="dd-head">Reading</div>
+  <div id="rRows"></div>
+  <span class="dd-chip" id="rGrade"></span>
+  <p class="dd-sub" id="rBonus"></p>
+  <div class="btns"><button class="dd-btn" id="again">Study again</button><button class="dd-btn main" id="next">Next wall</button></div>
+</section>
+</div></main>
+
+<script src="wall.js"></script>
+</body>
+</html>
