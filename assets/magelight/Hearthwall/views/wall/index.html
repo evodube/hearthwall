@@ -19,6 +19,8 @@ body{background:#080707;color:var(--dd-text);font:300 18px/1.35 var(--dd-font);d
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
 body:not(.game) .gonly,body.game .ponly{display:none!important}
+#keys .pd,body.pad #keys .kb{display:none}body.pad #keys .pd{display:inline}
+.padfocus{outline:2px solid var(--dd-bronze-hi)!important;outline-offset:3px;box-shadow:0 0 14px rgba(196,148,106,.55)!important}
 body.game #bar{position:fixed;z-index:21;top:calc(26px * var(--k,1));right:calc(30px * var(--k,1));padding:0;gap:0;background:none;border:0;box-shadow:none;transform:scale(var(--k,1));transform-origin:100% 0}
 body.game #bar>:not(#sndBtn){display:none}
 body.game #sndBtn{box-shadow:0 4px 14px rgba(0,0,0,.6)}
@@ -190,7 +192,7 @@ input[type=range]:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-of
 #keys{position:absolute;right:40px;bottom:30px;display:flex;gap:22px;font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-muted)}
 </style>
 <div id="note"></div>
-<div id="keys"><span><i class="dd-key">LMB</i>Trace</span><span><i class="dd-key">Esc</i>Step away</span></div>
+<div id="keys"><span class="kb"><i class="dd-key">LMB</i>Trace</span><span class="kb"><i class="dd-key">Esc</i>Step away</span><span class="pd"><i class="dd-key">LS</i>Move</span><span class="pd"><i class="dd-key">RT</i>Rake</span><span class="pd"><i class="dd-key">X</i>Clear</span><span class="pd"><i class="dd-key">Y</i>Speak</span><span class="pd"><i class="dd-key">B</i>Step away</span></div>
 
 <style>
 #result{left:960px;top:520px;transform:translate(-50%,-50%) scale(.96);width:640px;padding:34px 40px 30px;opacity:0;transition:opacity .4s,transform .4s;text-align:center}

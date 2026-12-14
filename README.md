@@ -19,6 +19,7 @@ the same page as the browser preview.
 | `src/Audio.cpp` | The page's sounds and the shout, read from the game's archives and played with XAudio2 (xWMA too) |
 | `src/Voice.cpp`, `src/VoiceTable.inl` | Which shout line is which word, in which voice type's folder (from `tools/esmshouts.py`) |
 | `src/Codex.cpp` | The runes read, in the SKSE co-save |
+| `tools/padtest.py` | Plays the game page with a simulated controller only |
 
 ## How it works with the wall's script
 

@@ -5,7 +5,9 @@
 #include "GameCursor.h"
 #include "Walls.h"
 
-#include "magelight/MagelightUI_API.h"  // Magelight UI's public API (MIT, src/magelight/LICENSE-MagelightUI.txt)
+#include "magelight/MagelightUI_API.h"
+
+#include <Xinput.h>  // Magelight UI's public API (MIT, src/magelight/LICENSE-MagelightUI.txt)
 
 namespace WebUi
 {
@@ -27,6 +29,72 @@ namespace WebUi
 		bool         g_promptView = false;   // the view is visible
 		std::int64_t g_promptHideAt = 0;     // hide the view once the page's fade is done
 		std::string  g_promptJson;
+
+		// ---- the controller: Magelight types the d-pad, A and B as keys; the sticks, triggers, X and Y are read here
+		// (XInput, loaded by hand) and handed to the page as hwPad({lx, ly, rt, a, x, y}), for raking with the stick
+		void Call(ML::ViewId a_view, const char* a_fn, const std::string& a_arg);
+
+		using XInputGetState_t = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+		XInputGetState_t  g_xinput = nullptr;
+		std::atomic<bool> g_padQueued{ false };
+
+		void PadLoop()
+		{
+			for (const char* dll : { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" }) {
+				if (HMODULE h = ::LoadLibraryA(dll)) {
+					if ((g_xinput = reinterpret_cast<XInputGetState_t>(::GetProcAddress(h, "XInputGetState")))) {
+						spdlog::info("Controller: reading it with {}", dll);
+						break;
+					}
+				}
+			}
+			if (!g_xinput) {
+				spdlog::info("Controller: no XInput - the wall takes the mouse only");
+				return;
+			}
+			std::string last;
+			int         port = -1;
+			for (;;) {
+				std::this_thread::sleep_for(16ms);
+				if (!g_open) {
+					if (!last.empty()) {
+						last.clear();
+					}
+					std::this_thread::sleep_for(100ms);
+					continue;
+				}
+				XINPUT_STATE st{};
+				bool         ok = port >= 0 && g_xinput(static_cast<DWORD>(port), &st) == ERROR_SUCCESS;
+				for (DWORD i = 0; !ok && i < 4; ++i) {
+					if (g_xinput(i, &st) == ERROR_SUCCESS) {
+						port = static_cast<int>(i);
+						ok = true;
+					}
+				}
+				if (!ok) {
+					port = -1;
+					continue;
+				}
+				const auto& gp = st.Gamepad;
+				auto        axis = [](SHORT a_v) { return std::clamp(a_v / 32767.0f, -1.0f, 1.0f); };
+				const float lx = axis(gp.sThumbLX), ly = axis(gp.sThumbLY);
+				nlohmann::json j = { { "lx", std::round(lx * 100) / 100 }, { "ly", std::round(ly * 100) / 100 },
+					{ "rt", std::round(gp.bRightTrigger / 2.55f) / 100 }, { "a", (gp.wButtons & XINPUT_GAMEPAD_A) != 0 },
+					{ "x", (gp.wButtons & XINPUT_GAMEPAD_X) != 0 }, { "y", (gp.wButtons & XINPUT_GAMEPAD_Y) != 0 } };
+				std::string msg = j.dump();
+				// sent only when it changes: the page keeps moving the hand by the last stick it heard
+				if (msg == last || g_padQueued.exchange(true)) {
+					continue;
+				}
+				last = msg;
+				SKSE::GetTaskInterface()->AddTask([msg] {
+					g_padQueued = false;
+					if (g_open) {
+						Call(g_wall, "hwPad", msg);
+					}
+				});
+			}
+		}
 
 		std::int64_t NowMs()
 		{
@@ -230,17 +298,18 @@ namespace WebUi
 				}
 			}
 		}
-		// a controller moves the cursor with the stick and clicks with A; B closes
+		// a controller: the d-pad moves the page's focus, A picks, B steps away (as keys); the stick rakes (PadLoop)
 		if (Host(10600) && g_api->SetViewGamepad && g_api->QueryCapability("gamepad") == 1) {
 			ML::GamepadConfig pad{};
 			pad.size = sizeof(pad);
 			pad.enabled = true;
-			pad.style = ML::kGamepadStyleKeys;
-			pad.allowCursor = true;
+			pad.style = ML::kGamepadStyleKeys;  // the d-pad as arrows, A Enter, B Escape; the stick is read by PadLoop
+			pad.allowCursor = false;
 			if (const auto r = g_api->SetViewGamepad(g_wall, &pad); r != ML::Result::Ok) {
 				spdlog::info("Wall page: no gamepad ({})", g_api->GetLastErrorMessage(g_mod));
 			}
 		}
+		std::thread(PadLoop).detach();
 		spdlog::info("Magelight UI {}: word walls open as Hearthwall's page", g_api->hostVersion);
 	}
 

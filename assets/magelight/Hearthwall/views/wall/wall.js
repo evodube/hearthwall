@@ -288,6 +288,7 @@ function renderRead(){
   S.tiles.forEach(t => t.crumb = false);
   $('breaths').innerHTML = 'Breaths ' + [0, 1, 2].map(i => `<i class="${i < 3 - S.breaths ? 'spent' : ''}"></i>`).join('');
   $('speak').disabled = S.slots.some(s => !s.lock && !s.tile);
+  navRefresh();
 }
 
 /* ---------- a wall session ---------- */
@@ -321,7 +322,7 @@ function project(s, p, lo, hi){
   }
   return best;
 }
-function sp(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] }
+function sp(e){ if (e.p) return e.p; const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] }
 
 function down(e){
   au();
@@ -360,10 +361,10 @@ function move(e){
 function up(){
   const a = S && S.act; if (!a) return;
   if (a.s.prog >= a.s.L * .88) finishStroke(a);
-  else { a.s.prog = 0; S.act = null; endRake(); note('Rake the whole mark in one pull.', true, 1800) }
+  else { a.s.prog = 0; S.act = null; PAD.target = null; endRake(); note('Rake the whole mark in one pull.', true, 1800) }
 }
 function endRake(){ cv.classList.remove('rake'); traceStop() }
-function slip(a){ a.s.prog = 0; a.s.slips++; S.act = null; S.shake = now; endRake(); SFX.slip(); spark(a.last[0], a.last[1], 10, .7, 'dust'); note('The claw slipped. Rake that mark again from its deep end.', true, 2200) }
+function slip(a){ PAD.target = null; a.s.prog = 0; a.s.slips++; S.act = null; S.shake = now; endRake(); SFX.slip(); spark(a.last[0], a.last[1], 10, .7, 'dust'); note('The claw slipped. Rake that mark again from its deep end.', true, 2200) }
 function finishStroke(a){
   const s = a.s; s.prog = s.L; s.done = true; S.act = null; endRake();
   const md = a.adv ? a.dev / a.adv : 0;
@@ -390,6 +391,7 @@ function startRead(){
   S.tiles = shuffle([...need.map(r => ({id:r.id})), ...pool.slice(0, 5).map(id => ({id, decoy:true}))]);
   S.slots = S.runes.map(r => r.named ? {lock:true, pre:true} : {tile:null});
   renderHdr(); renderMarks(); renderRead(); $('read').hidden = false;
+  if (PAD.on) setTimeout(() => S && S.phase === 'read' && navSet(document.querySelector('#tray .tile:not([disabled])') || navList()[0]), 60);
   const clean = need.filter(r => r.clean).length;
   setBase(`Name the ${need.length === 1 ? 'rune' : need.length + ' runes'} you don't know yet. Pick sounds below, then speak. Its meaning is your clue.`);
   if (clean){
@@ -474,6 +476,7 @@ function showResult(ok){
     : gc === 'perfect' || gc === 'fluent' ? `Bonus: ${w.s} recovers 5% faster.` : 'A perfect reading would make this shout recover 5% faster.';
   $('again').classList.toggle('main', !ok); $('next').classList.toggle('main', ok);
   if (GAME){ $('again').hidden = ok; $('next').textContent = ok ? 'Continue' : 'Step away' }
+  if (PAD.on) setTimeout(() => navSet($('next')), 50);
   const res = $('result'); res.hidden = false; requestAnimationFrame(() => res.classList.add('show'));
   renderCodex();
 }
@@ -570,6 +573,7 @@ function draw(){
   if (S.act){ const s = S.act.s; const q = project(s, s.pts[0], s.prog, s.prog); const tip = q.x !== undefined ? [q.x, q.y] : s.pts[0];
     const tg = g.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], 26); tg.addColorStop(0, 'rgba(255,255,255,.95)'); tg.addColorStop(.25, 'rgba(170,215,255,.7)'); tg.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = tg; g.beginPath(); g.arc(tip[0], tip[1], 26, 0, 6.29); g.fill() }
   if (ptr && S.phase === 'trace' && cv.classList.contains('rake')){ g.strokeStyle = 'rgba(196,148,106,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(ptr[0], ptr[1], 9, 0, 6.29); g.stroke(); g.fillStyle = '#b8281c'; g.beginPath(); g.arc(ptr[0], ptr[1], 2.5, 0, 6.29); g.fill() }
+  if (PAD.on && S.phase === 'trace' && !S.act){ const q = [PAD.x, PAD.y]; g.strokeStyle = 'rgba(196,148,106,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 13, 0, 6.29); g.stroke(); g.fillStyle = '#b8281c'; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 6.29); g.fill() }
   // absorb: wisps stream out of the runes toward you
   if (S.phase === 'absorb' && ab < 2.1 && !RM){ for (let i = 0; i < 9; i++){ const r = S.runes[Math.random() * S.runes.length | 0]; const p = samplePoint(r); parts.push({x:p[0], y:p[1], vx:(Math.random() - .5) * 1.5, vy:(Math.random() - .5) * 1.5, life:0, max:1500, k:'wisp', z:1.5 + Math.random() * 2.5, px:p[0], py:p[1]}) } }
   drawParts();
@@ -597,7 +601,71 @@ function drawParts(){
   }
   g.restore(); last = now;
 }
-function loop(t){ now = t; draw(); requestAnimationFrame(loop) }
+/* ---------- a controller ----------
+   Hearthwall.dll reads the pad (XInput) while the wall is open and calls hwPad({lx, ly, rt, a, x, y}) as it changes.
+   Raking: the left stick moves the hand, held RT (or A) rakes. Reading and the menus: the d-pad (Magelight types it as
+   the arrow keys, A as Enter, B as Escape) moves a bronze focus between the buttons. X clears, Y speaks. */
+const PAD = {on:false, x:W / 2, y:H / 2, lx:0, ly:0, hold:false, target:null, glide:null, tPrev:0, x0:false, y0:false};
+function padUse(){ if (!PAD.on){ PAD.on = true; document.body.classList.add('pad'); PAD.target = null } }
+function padStart(st){ return st.t === 'd' ? st.c : st.pts[0] }
+window.hwPad = j => {
+  const d = typeof j === 'string' ? JSON.parse(j) : j;
+  const mag = Math.hypot(d.lx || 0, d.ly || 0), hold = (d.rt || 0) > .35 || !!d.a;
+  if (mag > .2 || hold || d.x || d.y) padUse();
+  PAD.lx = d.lx || 0; PAD.ly = d.ly || 0;
+  if (S && S.phase === 'trace' && PAD.on){
+    if (hold && !PAD.hold){ PAD.hold = true; PAD.glide = null; down({p:[PAD.x, PAD.y]}) }
+    else if (!hold && PAD.hold){ PAD.hold = false; up() }
+  } else PAD.hold = false;
+  if (S && S.phase === 'read'){ if (d.x && !PAD.x0) $('clear').click(); if (d.y && !PAD.y0) speak() }
+  PAD.x0 = !!d.x; PAD.y0 = !!d.y;
+};
+function padTick(dt){
+  if (!PAD.on || !S || S.phase !== 'trace') return;
+  // the hand goes to the next mark's deep end when it changes (an aid: the stick still goes anywhere)
+  let mx = PAD.lx, my = -PAD.ly; const m = Math.hypot(mx, my);
+  if (!PAD.hold && m <= .18){ const st = nextStroke()[1]; if (st && st !== PAD.target){ PAD.target = st; const q = padStart(st); PAD.glide = {x:q[0], y:q[1]} } }
+  if (m > .18){ PAD.glide = null; const sp = (S.act ? 520 : 900) * Math.pow((m - .18) / .82, 1.5) / m; PAD.x = clamp(PAD.x + mx * sp * dt, 0, W); PAD.y = clamp(PAD.y + my * sp * dt, 0, H) }
+  else if (PAD.glide){ const k = 1 - Math.exp(-dt * 14); PAD.x += (PAD.glide.x - PAD.x) * k; PAD.y += (PAD.glide.y - PAD.y) * k; if (Math.hypot(PAD.glide.x - PAD.x, PAD.glide.y - PAD.y) < 1) PAD.glide = null }
+  if (S.act) move({p:[PAD.x, PAD.y]});
+}
+// the d-pad's focus: the nearest control the way you press
+function navList(){
+  const sel = !$('snd').hidden ? '#snd button,#snd input,#sndBtn'
+    : S && S.phase === 'read' ? '#tray .tile:not([disabled]),#marks .slot:not(.lock),#clear,#speak:not([disabled]),#sndBtn'
+    : S && S.phase === 'result' ? '#result button:not([hidden]),#sndBtn' : '#sndBtn';
+  const list = [...document.querySelectorAll(sel)].filter(el => el.offsetParent !== null || el === $('sndBtn'));
+  return list.filter(el => el !== $('sndBtn')).concat(list.includes($('sndBtn')) ? [$('sndBtn')] : []);   // (the Sound button last: focus starts on the wall)
+}
+let navEl = null;
+let navId = null;
+function navRefresh(){ if (!navEl || document.contains(navEl)) return; const list = navList(); let el = null;
+  if (navId) for (let k = navId[1]; !el && k < navId[1] + 20; k++) el = list.find(x => x.dataset[navId[0]] == k);
+  navEl = null; navSet(el || list[0] || null) }
+function navSet(el){ if (navEl) navEl.classList.remove('padfocus'); navEl = el; navId = el && el.dataset.t !== undefined ? ['t', +el.dataset.t] : el && el.dataset.s !== undefined ? ['s', +el.dataset.s] : null; if (el){ el.classList.add('padfocus'); if (el.tagName === 'INPUT') el.focus({preventScroll:true}) } }
+function navMove(key){
+  const list = navList(); if (!list.length) return navSet(null);
+  if (!navEl || !list.includes(navEl)) return navSet(list[0]);
+  const c = navEl.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  const dir = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[key]; let best = null, bd = 1e9;
+  for (const el of list){ if (el === navEl) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const along = dx * dir[0] + dy * dir[1]; if (along <= 4) continue; const d = along + Math.abs(dx * dir[1] + dy * dir[0]) * 2.2; if (d < bd){ bd = d; best = el } }
+  if (best){ navSet(best); SFX.pick() }
+}
+function navKey(e){
+  const nav = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  if (nav.includes(e.key)){
+    if (S && S.phase === 'trace' && $('snd').hidden) return false;   // (the stick also types arrows: raking uses it)
+    padUse();
+    if (navEl && navEl.tagName === 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){
+      navEl.value = clamp(+navEl.value + (e.key === 'ArrowRight' ? 5 : -5), 0, 100); navEl.dispatchEvent(new Event('input', {bubbles:true})); navEl.dispatchEvent(new Event('change', {bubbles:true})); return true }
+    navMove(e.key); return true;
+  }
+  if (e.key === 'Enter' && navEl && navList().includes(navEl)){ if (navEl.tagName !== 'INPUT') navEl.click(); return true }
+  return false;
+}
+if (location.search.includes('hwtest')) window.__wall = {S:() => S, PAD};   // (tools/padtest.py)
+function loop(t){ const dt = Math.min(.05, (t - (PAD.tPrev || t)) / 1000); PAD.tPrev = t; now = t; padTick(dt); draw(); requestAnimationFrame(loop) }
 
 /* ---------- wiring ---------- */
 function setOpt(k, v, quiet){ opts[k] = v; const el = {guides:'oGuides', fill:'oFill', sound:'oSound'}[k]; $(el).classList.toggle('on', v); if (quiet) return; if (k === 'sound'){ applyVol(); saveSound() } else save() }
@@ -610,7 +678,7 @@ function paintVol(){
 function sndPanel(open){ const p = $('snd'); p.hidden = !open; $('sndBtn').setAttribute('aria-expanded', open); $('sndBtn').classList.toggle('main', open) }
 function bind(){
   if (window.PointerEvent){
-    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', e => { if (PAD.on && !PAD.hold && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)){ PAD.on = false; document.body.classList.remove('pad'); navSet(null) } if (!PAD.hold) move(e) });
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { ptr = null });
   } else { cv.addEventListener('mousedown', down); addEventListener('mousemove', move); addEventListener('mouseup', up) }
   $('oGuides').parentElement.addEventListener('click', e => { e.preventDefault(); setOpt('guides', !opts.guides) });
@@ -631,6 +699,7 @@ function bind(){
   $('again').addEventListener('click', () => { au(); SFX.sel(); startWall(GAME ? S.wall : wi) });
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (navKey(e)){ e.preventDefault(); return }
     if (GAME && e.key === 'Escape') return;   // (Magelight UI: Escape steps away from the wall)
     if (e.key === 'Escape' && !$('snd').hidden){ sndPanel(false); return }
     if (e.key === 'Escape' && S && (S.phase === 'trace' || S.phase === 'read')){ au(); SFX.cancel(); startWall(wi, 'You step away from the wall. It waits for you.') }
@@ -645,7 +714,7 @@ function start(d){
     buildPickers(); corners(); bind(); fit(); requestAnimationFrame(loop);
     window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; codex = (d.codex || []).filter(c => RUNES[c[0]]); const o = d.opts || {};
       Object.assign(opts, o, {vol:Object.assign({}, opts.vol, o.vol || {})}); setOpt('sound', !!opts.sound, true); paintVol(); sndPanel(false); AU.lvl = 1; setAmbience(); startWall(d.wall) };
-    window.hwStop = () => { traceStop(); sndPanel(false); S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
+    window.hwStop = () => { traceStop(); sndPanel(false); navSet(null); PAD.hold = false; PAD.target = null; S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
     hw({a:'ready'}); return;
   }
   let st = d && d.codex ? d : null;
